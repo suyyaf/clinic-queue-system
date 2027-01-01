@@ -11,9 +11,7 @@ type Doctor = { id: string; user: { name: string }; specialty: string; roomNumbe
 type QueueResult = { queueNumber: number; patientName: string } | null;
 type LookupResult = {
   queueNumber: number;
-  patientName: string;
   status: string;
-  doctor: string | null;
   aheadCount: number;
 } | null;
 
@@ -33,6 +31,7 @@ export default function PatientPage() {
   const [loading, setLoading] = useState(false);
   const [registered, setRegistered] = useState<QueueResult>(null);
   const [lookupPhone, setLookupPhone] = useState("");
+  const [lookupNumber, setLookupNumber] = useState("");
   const [lookupResult, setLookupResult] = useState<LookupResult>(null);
   const [lookupDone, setLookupDone] = useState(false);
   const [queueStatus, setQueueStatus] = useState<QueueStatus>({ nowServing: null, waitingCount: 0 });
@@ -66,11 +65,7 @@ export default function PatientPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        if (res.status === 409) {
-          toast.error(`Already registered — Queue #${formatQueueNumber(data.queueNumber)}`);
-        } else {
-          toast.error(data.error || "Registration failed");
-        }
+        toast.error(data.error || "Registration failed");
         return;
       }
       setRegistered(data);
@@ -80,11 +75,19 @@ export default function PatientPage() {
     }
   }
 
-  async function performLookup(phone: string) {
+  async function performLookup(queueNumber: string, phone: string) {
     setLoading(true);
     try {
-      const res = await fetch(`/api/queue/lookup?phone=${encodeURIComponent(phone)}`);
+      const res = await fetch("/api/queue/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ queueNumber, phone }),
+      });
       const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Lookup failed");
+        return;
+      }
       setLookupResult(data.entry);
       setLookupDone(true);
     } finally {
@@ -94,15 +97,15 @@ export default function PatientPage() {
 
   async function handleLookup(e: React.FormEvent) {
     e.preventDefault();
-    await performLookup(lookupPhone);
+    await performLookup(lookupNumber, lookupPhone);
   }
 
   useEffect(() => {
     if (!lookupDone || !lookupResult || lookupResult.status !== "waiting") return;
-    const interval = setInterval(() => performLookup(lookupPhone), 30000);
+    const interval = setInterval(() => performLookup(lookupNumber, lookupPhone), 30000);
     return () => clearInterval(interval);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lookupDone, lookupResult?.status, lookupPhone]);
+  }, [lookupDone, lookupResult?.status, lookupNumber, lookupPhone]);
 
   function reset() {
     setView("home");
@@ -110,6 +113,8 @@ export default function PatientPage() {
     setPhone("");
     setSelectedDoctor("");
     setRegistered(null);
+    setLookupPhone("");
+    setLookupNumber("");
     setLookupDone(false);
     setLookupResult(null);
   }
@@ -138,7 +143,7 @@ export default function PatientPage() {
           </div>
           <div className="space-y-2">
             <button
-              onClick={() => { setView("lookup"); setLookupPhone(phone); performLookup(phone); }}
+              onClick={() => { setView("lookup"); const number = String(registered.queueNumber); setLookupNumber(number); setLookupPhone(phone); performLookup(number, phone); }}
               className="w-full bg-white/20 hover:bg-white/30 text-white font-semibold py-3 rounded-2xl transition-colors"
             >
               Check My Position
@@ -220,7 +225,7 @@ export default function PatientPage() {
               </div>
               <div>
                 <p className="font-bold text-gray-900 text-lg">Check My Status</p>
-                <p className="text-sm text-gray-400 mt-0.5">Enter your phone to view position</p>
+                <p className="text-sm text-gray-400 mt-0.5">Enter your queue number and phone</p>
               </div>
               <span className="ml-auto text-gray-300 text-xl">›</span>
             </button>
@@ -299,6 +304,20 @@ export default function PatientPage() {
             <h2 className="text-2xl font-black text-gray-900 mb-6">Check Status</h2>
             <form onSubmit={handleLookup} className="space-y-4">
               <div className="space-y-2">
+                <Label className="font-semibold text-gray-700">Queue Number</Label>
+                <Input
+                  inputMode="numeric"
+                  pattern="[0-9]+"
+                  title="Numbers only"
+                  value={lookupNumber}
+                  onChange={(e) => setLookupNumber(e.target.value)}
+                  placeholder="012"
+                  className="h-12 rounded-xl text-base"
+                  required
+                  autoFocus
+                />
+              </div>
+              <div className="space-y-2">
                 <Label className="font-semibold text-gray-700">Phone Number</Label>
                 <Input
                   type="tel"
@@ -307,7 +326,6 @@ export default function PatientPage() {
                   placeholder="+60123456789"
                   className="h-12 rounded-xl text-base"
                   required
-                  autoFocus
                 />
               </div>
               <button
@@ -331,12 +349,6 @@ export default function PatientPage() {
                         {STATUS_LABELS[lookupResult.status]}
                       </Badge>
                     </div>
-                    <div>
-                      <p className="font-bold text-gray-900 text-lg">{lookupResult.patientName}</p>
-                      {lookupResult.doctor && (
-                        <p className="text-sm text-gray-400 mt-0.5">Dr. {lookupResult.doctor}</p>
-                      )}
-                    </div>
                     {lookupResult.status === "waiting" && (
                       <div className="bg-indigo-50 rounded-xl p-3 text-sm font-semibold text-indigo-700">
                         {lookupResult.aheadCount === 0
@@ -348,8 +360,8 @@ export default function PatientPage() {
                 ) : (
                   <div className="bg-white rounded-2xl border p-6 text-center text-gray-400 shadow-sm">
                     <p className="text-4xl mb-3">🔍</p>
-                    <p className="font-semibold text-gray-600">No active queue found</p>
-                    <p className="text-sm mt-1">for this phone number today</p>
+                    <p className="font-semibold text-gray-600">No match found</p>
+                    <p className="text-sm mt-1">Check your queue number and phone, or ask at reception</p>
                   </div>
                 )}
               </div>

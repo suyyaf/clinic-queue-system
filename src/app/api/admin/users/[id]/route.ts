@@ -1,6 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSession, hashPassword } from "@/lib/auth";
+
+const schema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  active: z.boolean().optional(),
+  password: z.string().min(6).optional(),
+  specialty: z.string().max(100).optional(),
+  roomNumber: z.string().max(20).optional(),
+});
 
 export async function PATCH(
   req: NextRequest,
@@ -12,28 +22,39 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const body = await req.json();
-  const updates: Record<string, unknown> = {};
-
-  if (body.name) updates.name = body.name;
-  if (body.active !== undefined) updates.active = body.active;
-  if (body.password) updates.password = await hashPassword(body.password);
-
-  const updated = await prisma.user.update({
-    where: { id },
-    data: updates,
-    include: { doctorProfile: true },
-  });
-
-  if (body.specialty !== undefined || body.roomNumber !== undefined) {
-    await prisma.doctorProfile.updateMany({
-      where: { userId: id },
-      data: {
-        ...(body.specialty !== undefined ? { specialty: body.specialty } : {}),
-        ...(body.roomNumber !== undefined ? { roomNumber: body.roomNumber } : {}),
-      },
-    });
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   }
+  const { name, active, password, specialty, roomNumber } = parsed.data;
+  const hashed = password ? await hashPassword(password) : undefined;
 
-  return NextResponse.json({ user: updated });
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id }, data: { name, active, password: hashed } });
+
+      // A new password or a disabled account signs the user out everywhere.
+      if (hashed || active === false) {
+        await tx.session.deleteMany({ where: { userId: id } });
+      }
+
+      if (specialty !== undefined || roomNumber !== undefined) {
+        await tx.doctorProfile.updateMany({
+          where: { userId: id },
+          data: { specialty, roomNumber },
+        });
+      }
+
+      return tx.user.findUniqueOrThrow({
+        where: { id },
+        include: { doctorProfile: true },
+      });
+    });
+    return NextResponse.json({ user: updated });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    throw e;
+  }
 }

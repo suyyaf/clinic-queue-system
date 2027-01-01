@@ -4,9 +4,7 @@ import { useState, useEffect } from "react";
 import { formatQueueNumber } from "@/lib/queue";
 
 interface CalledEntry {
-  id: string;
   queueNumber: number;
-  patientName: string;
   status: string;
   assignedTo?: { roomNumber: string; user: { name: string } } | null;
 }
@@ -74,7 +72,6 @@ export default function DisplayPage() {
               <div className="text-[12vw] lg:text-[10rem] font-black leading-none tabular-nums text-white">
                 #{formatQueueNumber(current.queueNumber)}
               </div>
-              <p className="text-2xl lg:text-3xl font-bold text-gray-300">{current.patientName.split(" ")[0]}</p>
               {current.assignedTo && (
                 <div className="inline-flex items-center gap-2 bg-indigo-600/20 border border-indigo-500/30 text-indigo-300 px-4 py-2 rounded-full text-sm font-semibold">
                   Dr. {current.assignedTo.user.name}
@@ -95,7 +92,7 @@ export default function DisplayPage() {
           <div className="lg:w-64 border-t lg:border-t-0 lg:border-l border-gray-800 px-6 py-6 flex flex-col gap-3">
             <p className="text-xs font-black text-gray-600 uppercase tracking-widest mb-1">Also Called</p>
             {recent.map((e) => (
-              <div key={e.id} className="bg-gray-900 rounded-2xl p-4 border border-gray-800">
+              <div key={e.queueNumber} className="bg-gray-900 rounded-2xl p-4 border border-gray-800">
                 <div className="text-3xl font-black tabular-nums text-gray-300">
                   #{formatQueueNumber(e.queueNumber)}
                 </div>

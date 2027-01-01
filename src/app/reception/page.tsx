@@ -127,14 +127,14 @@ export default function ReceptionPage() {
               <button
                 type="button"
                 onClick={() => setShowWalkIn(false)}
-                className="flex-1 border border-gray-200 text-gray-600 font-semibold py-2.5 rounded-xl text-sm hover:bg-gray-50 transition-colors"
+                className="flex-1 min-h-11 sm:min-h-0 border border-gray-200 text-gray-600 font-semibold py-2.5 rounded-xl text-sm hover:bg-gray-50 transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={walkInLoading}
-                className="flex-1 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold py-2.5 rounded-xl text-sm transition-colors"
+                className="flex-1 min-h-11 sm:min-h-0 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold py-2.5 rounded-xl text-sm transition-colors"
               >
                 {walkInLoading ? "Registering…" : "Register"}
               </button>
@@ -164,7 +164,7 @@ export default function ReceptionPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setShowWalkIn(true)}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold px-4 py-2 rounded-xl transition-colors"
+            className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold min-h-11 px-4 py-2 rounded-xl transition-colors sm:min-h-0"
           >
             + Walk-in
           </button>
@@ -173,7 +173,7 @@ export default function ReceptionPage() {
             <select
               value={doctorFilter}
               onChange={(e) => setDoctorFilter(e.target.value)}
-              className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              className="min-h-11 min-w-0 flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white sm:min-h-0 sm:flex-none focus:outline-none focus:ring-2 focus:ring-indigo-400"
             >
               <option value="">All Doctors</option>
               <option value="unassigned">Unassigned</option>
@@ -183,12 +183,12 @@ export default function ReceptionPage() {
             </select>
           )}
 
-          <div className="flex gap-1 ml-auto bg-gray-100 rounded-xl p-1">
+          <div className="flex gap-1 w-full bg-gray-100 rounded-xl p-1 sm:w-auto sm:ml-auto">
             {(["active", "done", "all"] as const).map((f) => (
               <button
                 key={f}
                 onClick={() => setFilter(f)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold capitalize transition-colors ${
+                className={`min-h-11 flex-1 px-3 py-1 rounded-lg text-sm font-bold capitalize transition-colors sm:min-h-0 sm:flex-none sm:text-xs ${
                   filter === f ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
                 }`}
               >

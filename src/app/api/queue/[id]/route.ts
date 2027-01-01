@@ -1,7 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { claimSmsSlot } from "@/lib/notify";
+import { staffEntrySelect } from "@/lib/selects";
 import { sendSms, buildQueueMessage } from "@/lib/sms";
+
+const schema = z.strictObject({
+  status: z.enum(["waiting", "called", "in_progress", "done", "no_show"]).optional(),
+  assignedToId: z.string().min(1).max(50).nullable().optional(),
+  notes: z.string().max(1000).optional(),
+  sendNotification: z.boolean().optional(),
+});
 
 export async function PATCH(
   req: NextRequest,
@@ -10,35 +21,76 @@ export async function PATCH(
   const user = await getSession();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  const notFound = () => NextResponse.json({ error: "Not found" }, { status: 404 });
+  const isDoctor = user.role === "doctor";
+  if (isDoctor && !user.doctorProfileId) return notFound();
+
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+  }
+  const { status, assignedToId, notes, sendNotification } = parsed.data;
+
+  // Doctors only reach their own patients. Used for every query below, so a
+  // patient reassigned mid-request is also out of reach.
   const { id } = await context.params;
-  const body = await req.json();
+  const scope = isDoctor ? { id, assignedToId: user.doctorProfileId } : { id };
 
-  const entry = await prisma.queueEntry.findUnique({ where: { id } });
-  if (!entry) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const entry = await prisma.queueEntry.findUnique({ where: scope });
+  if (!entry) return notFound();
 
-  const updates: Record<string, unknown> = {};
-
-  if (body.status) {
-    updates.status = body.status;
-    if (body.status === "called") updates.calledAt = new Date();
-    if (body.status === "done" || body.status === "no_show") updates.doneAt = new Date();
+  if (assignedToId !== undefined) {
+    if (isDoctor) {
+      return NextResponse.json({ error: "Only reception can reassign" }, { status: 403 });
+    }
+    if (assignedToId) {
+      const doctor = await prisma.doctorProfile.findUnique({
+        where: { id: assignedToId },
+        select: { id: true },
+      });
+      if (!doctor) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+    }
   }
 
-  if (body.assignedToId !== undefined) updates.assignedToId = body.assignedToId;
-  if (body.notes !== undefined) updates.notes = body.notes;
-
-  if (body.sendNotification || body.status === "called") {
-    const type = body.status === "called" ? "called" : "reminder";
-    const message = buildQueueMessage(entry.patientName, entry.queueNumber, type);
-    await sendSms({ to: entry.patientPhone, message });
-    updates.notifiedAt = new Date();
+  const now = new Date();
+  let maySendSms = false;
+  if (sendNotification || status === "called") {
+    maySendSms = await claimSmsSlot(id);
+    if (!maySendSms && sendNotification) {
+      return NextResponse.json(
+        { error: "An SMS was just sent. Try again in a minute." },
+        { status: 429 }
+      );
+    }
   }
 
-  const updated = await prisma.queueEntry.update({
-    where: { id },
-    data: updates,
-    include: { assignedTo: { include: { user: true } } },
-  });
+  let updated;
+  try {
+    updated = await prisma.queueEntry.update({
+      where: scope,
+      data: {
+        status,
+        assignedToId,
+        notes,
+        ...(status === "called" ? { calledAt: now } : {}),
+        ...(status === "done" || status === "no_show" ? { doneAt: now } : {}),
+      },
+      select: staffEntrySelect,
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") {
+      return notFound();
+    }
+    throw e;
+  }
+
+  if (maySendSms) {
+    const type = status === "called" ? "called" : "reminder";
+    await sendSms({
+      to: entry.patientPhone,
+      message: buildQueueMessage(entry.queueNumber, type),
+    });
+  }
 
   return NextResponse.json({ entry: updated });
 }

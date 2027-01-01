@@ -27,3 +27,8 @@ export async function rateLimit(
 
   return rows[0].count <= limit;
 }
+
+/** Gives back one hit, for attempts that should not count against the limit. */
+export async function refundRateLimit(key: string): Promise<void> {
+  await prisma.rateLimitHit.updateMany({ where: { key }, data: { count: { decrement: 1 } } });
+}

@@ -137,12 +137,17 @@ export default function DoctorPage() {
               )}
               <button
                 onClick={async () => {
-                  await fetch(`/api/queue/${currentPatient.id}`, {
+                  const res = await fetch(`/api/queue/${currentPatient.id}`, {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ sendNotification: true }),
                   });
-                  toast.success("Reminder sent");
+                  if (res.ok) {
+                    toast.success("Reminder sent");
+                  } else {
+                    const data = await res.json().catch(() => null);
+                    toast.error(data?.error || "Could not send SMS");
+                  }
                 }}
                 className="px-3 bg-gray-50 hover:bg-gray-100 text-gray-500 font-medium text-sm py-2 rounded-xl transition-colors border border-gray-100"
               >
