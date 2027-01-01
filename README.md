@@ -3,6 +3,10 @@
 A real-time patient queue management system for clinics — letting reception staff register patients, doctors call the next patient, and patients check their own status on a self-service kiosk or display board.
 
 > Live: https://clinic-queue-system-theta.vercel.app
+>
+> How it was built: https://clinic-queue-system-theta.vercel.app/how-it-was-built
+>
+> This is a portfolio demo. All patients in it are made up.
 
 ---
 

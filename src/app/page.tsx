@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -230,8 +231,14 @@ export default function PatientPage() {
               <span className="ml-auto text-gray-300 text-xl">›</span>
             </button>
 
-            <div className="text-center pt-6">
-              <a href="/login" className="text-sm text-gray-400 hover:text-gray-600 transition-colors">
+            <div className="flex flex-col items-center pt-4">
+              <Link
+                href="/how-it-was-built"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-indigo-600 hover:text-indigo-800 transition-colors"
+              >
+                How it was built →
+              </Link>
+              <a href="/login" className="inline-flex min-h-11 items-center text-sm text-gray-500 hover:text-gray-700 transition-colors">
                 Staff Login →
               </a>
             </div>
