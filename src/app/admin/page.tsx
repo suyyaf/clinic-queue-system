@@ -200,7 +200,7 @@ export default function AdminPage() {
 
       {/* Create user dialog */}
       <Dialog open={showCreate} onOpenChange={setShowCreate}>
-        <DialogContent className="max-w-sm mx-4 rounded-2xl">
+        <DialogContent className="rounded-2xl">
           <DialogHeader>
             <DialogTitle className="font-black text-gray-900">Add Staff Account</DialogTitle>
           </DialogHeader>
