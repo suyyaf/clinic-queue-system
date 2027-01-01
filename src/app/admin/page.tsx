@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import StaffNav from "@/components/StaffNav";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -190,9 +191,9 @@ export default function AdminPage() {
               { href: "/display", label: "Display Board" },
               { href: "/", label: "Patient Kiosk" },
             ].map((l) => (
-              <a key={l.href} href={l.href} className="text-sm text-indigo-600 hover:text-indigo-800 font-semibold transition-colors">
+              <Link key={l.href} href={l.href} className="text-sm text-indigo-600 hover:text-indigo-800 font-semibold transition-colors">
                 {l.label} →
-              </a>
+              </Link>
             ))}
           </div>
         </div>

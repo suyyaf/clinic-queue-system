@@ -43,6 +43,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["pg", "@prisma/adapter-pg"],
+  experimental: {
+    // Upgrade reminders would add a standing instruction for AI assistants to AGENTS.md.
+    agentUpgrade: false,
+  },
   async headers() {
     return [
       {
