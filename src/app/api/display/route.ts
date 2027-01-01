@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getTodayDate } from "@/lib/queue";
+import { displayEntrySelect } from "@/lib/selects";
 
 export async function GET() {
   const date = getTodayDate();
 
   const called = await prisma.queueEntry.findMany({
     where: { date, status: { in: ["called", "in_progress"] } },
-    include: { assignedTo: { include: { user: true } } },
+    select: displayEntrySelect,
     orderBy: { calledAt: "desc" },
     take: 5,
   });

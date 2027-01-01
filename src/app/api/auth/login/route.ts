@@ -19,7 +19,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing credentials" }, { status: 400 });
   }
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findUnique({
+    where: { email },
+    omit: { password: false },
+  });
 
   if (!user || !user.active) {
     return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });

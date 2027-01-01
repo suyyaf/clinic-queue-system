@@ -2,12 +2,20 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { getTodayDate } from "@/lib/queue";
+import { claimSmsSlot } from "@/lib/notify";
+import { staffEntrySelect } from "@/lib/selects";
 import { sendSms, buildQueueMessage } from "@/lib/sms";
 
 export async function POST() {
   const user = await getSession();
   if (!user || user.role !== "doctor") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // Without a profile id the filters below would match other doctors' patients.
+  const doctorProfileId = user.doctorProfileId;
+  if (!doctorProfileId) {
+    return NextResponse.json({ error: "No doctor profile" }, { status: 403 });
   }
 
   const date = getTodayDate();
@@ -19,7 +27,7 @@ export async function POST() {
   const claimedId = await prisma.$transaction(async (tx) => {
     await tx.queueEntry.updateMany({
       where: {
-        assignedToId: user.doctorProfileId,
+        assignedToId: doctorProfileId,
         date,
         status: "in_progress",
       },
@@ -28,7 +36,7 @@ export async function POST() {
 
     const next = await tx.queueEntry.findFirst({
       where: {
-        assignedToId: user.doctorProfileId || null,
+        assignedToId: doctorProfileId,
         date,
         status: "waiting",
       },
@@ -39,7 +47,7 @@ export async function POST() {
 
     const claim = await tx.queueEntry.updateMany({
       where: { id: next.id, status: "waiting" },
-      data: { status: "called", calledAt: new Date(), notifiedAt: new Date() },
+      data: { status: "called", calledAt: new Date() },
     });
 
     return claim.count === 1 ? next.id : null;
@@ -49,13 +57,17 @@ export async function POST() {
     return NextResponse.json({ entry: null, message: "No more patients in queue" });
   }
 
+  const maySendSms = await claimSmsSlot(claimedId);
+
   const updated = await prisma.queueEntry.findUniqueOrThrow({
     where: { id: claimedId },
-    include: { assignedTo: { include: { user: true } } },
+    select: staffEntrySelect,
   });
 
-  const message = buildQueueMessage(updated.patientName, updated.queueNumber, "called");
-  await sendSms({ to: updated.patientPhone, message });
+  if (maySendSms) {
+    const message = buildQueueMessage(updated.queueNumber, "called");
+    await sendSms({ to: updated.patientPhone, message });
+  }
 
   return NextResponse.json({ entry: updated });
 }

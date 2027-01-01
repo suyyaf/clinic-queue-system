@@ -24,8 +24,8 @@ A real-time patient queue management system for clinics — letting reception st
 
 ### Patient (Kiosk / Self-service)
 - Register into the queue at the kiosk without logging in
-- Look up queue position and status by phone number
-- View the live display board (TV screen) showing currently called patients
+- Look up queue position and status with queue number and phone number
+- View the live display board (TV screen) showing the queue numbers being called
 
 ---
 
@@ -73,16 +73,18 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ---
 
-## Default Dev Accounts
+## Dev Accounts
 
-These accounts are created by `npm run seed`. Change passwords before going to production.
+`npm run seed` creates these accounts and prints a random password for each new one. Set `SEED_ADMIN_PASSWORD` (12 characters or more) to choose the admin password yourself.
 
-| Role | Email | Password |
-|---|---|---|
-| Admin | admin@clinic.com | admin123 |
-| Reception | reception@clinic.com | reception123 |
-| Doctor (Dr. Ali Hassan) | dr.ali@clinic.com | doctor123 |
-| Doctor (Dr. Siti Rahimah) | dr.siti@clinic.com | doctor123 |
+| Role | Email |
+|---|---|
+| Admin | admin@clinic.com |
+| Reception | reception@clinic.com |
+| Doctor (Dr. Ali Hassan) | dr.ali@clinic.com |
+| Doctor (Dr. Siti Rahimah) | dr.siti@clinic.com |
+
+The seed refuses to run when `NODE_ENV` is `production`, or against a database that is not local unless `SEED_ALLOW_REMOTE=true` is set. Accounts that already exist are left unchanged.
 
 ---
 
@@ -92,9 +94,8 @@ The application is designed to be deployed on **Vercel** with **Supabase** as th
 
 1. Create a Supabase project and obtain the connection strings (pooled `DATABASE_URL` and direct `DIRECT_URL`).
 2. Push the schema: `npx prisma migrate deploy`
-3. Run the seed on the remote database if needed.
-4. Create a new Vercel project, link the repository, and add the environment variables listed below.
-5. Vercel builds and deploys automatically on every push to `main`.
+3. Create a new Vercel project, link the repository, and add the environment variables listed below.
+4. Vercel builds and deploys automatically on every push to `main`.
 
 ---
 
@@ -106,9 +107,20 @@ The application is designed to be deployed on **Vercel** with **Supabase** as th
 | `DIRECT_URL` | Yes | Supabase direct connection string (used for migrations) |
 | `NEXTAUTH_SECRET` | Yes | Random secret used to sign session tokens (generate with `openssl rand -hex 32`) |
 | `NEXTAUTH_URL` | Yes | The canonical URL of the deployment, e.g. `https://your-app.vercel.app` |
+| `SEED_ADMIN_PASSWORD` | No | Admin password used by `npm run seed`; random if unset |
 | `TWILIO_ACCOUNT_SID` | No | Twilio account SID — enables SMS notifications when patients are called |
 | `TWILIO_AUTH_TOKEN` | No | Twilio auth token |
 | `TWILIO_PHONE_NUMBER` | No | Your Twilio sender phone number in E.164 format, e.g. `+601XXXXXXXX` |
+
+---
+
+## Tests
+
+```bash
+npm test
+```
+
+Starts the app against a temporary local PostgreSQL (downloaded by the `embedded-postgres` dev dependency) and checks access rules, public responses, registration limits and the seed. It ignores the database in `.env` and sends no SMS.
 
 ---
 

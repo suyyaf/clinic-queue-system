@@ -1,3 +1,5 @@
+import { formatQueueNumber } from "./queue";
+
 export interface SmsPayload {
   to: string;
   message: string;
@@ -9,7 +11,8 @@ export async function sendSms({ to, message }: SmsPayload): Promise<boolean> {
   const from = process.env.TWILIO_PHONE_NUMBER;
 
   if (!accountSid || !authToken || !from) {
-    console.log(`[SMS MOCK] To: ${to}\nMessage: ${message}\n`);
+    // No number or message text here: logs must not hold patient data.
+    console.log("[SMS MOCK] Twilio is not configured, message not sent");
     return true;
   }
 
@@ -33,13 +36,16 @@ export async function sendSms({ to, message }: SmsPayload): Promise<boolean> {
   }
 }
 
-export function buildQueueMessage(
-  patientName: string,
-  queueNumber: number,
-  type: "called" | "reminder"
-) {
+// Messages leave out the patient name: anyone can type one at registration, so
+// including it would let strangers send their own text through the clinic.
+export function buildQueueMessage(queueNumber: number, type: "called" | "reminder") {
+  const number = formatQueueNumber(queueNumber);
   if (type === "called") {
-    return `Hello ${patientName}, Queue #${String(queueNumber).padStart(3, "0")} is now being called. Please proceed to the consultation room.`;
+    return `Queue #${number} is now being called. Please proceed to the consultation room.`;
   }
-  return `Reminder: ${patientName}, your queue #${String(queueNumber).padStart(3, "0")} will be called soon. Please be ready.`;
+  return `Reminder: your queue #${number} will be called soon. Please be ready.`;
+}
+
+export function buildRegisteredMessage(queueNumber: number) {
+  return `You are registered at the clinic. Your queue number is #${formatQueueNumber(queueNumber)}. We will SMS you when it's your turn.`;
 }

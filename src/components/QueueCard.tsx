@@ -45,6 +45,9 @@ export default function QueueCard({ entry, role, doctors = [], onUpdate }: Props
     if (res.ok) {
       toast.success("Notification sent");
       onUpdate();
+    } else {
+      const data = await res.json().catch(() => null);
+      toast.error(data?.error || "Could not send SMS");
     }
   }
 
