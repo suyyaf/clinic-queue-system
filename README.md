@@ -128,6 +128,6 @@ Starts the app against a temporary local PostgreSQL (downloaded by the `embedded
 
 ---
 
-## CI
+## Keeping the demo awake
 
-`.github/workflows/supabase-keepalive.yml` pings the database daily so the Supabase free-tier project doesn't auto-pause after 7 days of inactivity. Add `DATABASE_URL` as a **GitHub Actions repo secret** (Settings → Secrets and variables → Actions) — separate from the Vercel environment variables above, since Actions can't read those.
+Supabase pauses free projects that see little use over a week. `vercel.json` schedules four requests a day to `/api/display`, which reads the database, so the demo stays available. Vercel runs them on the production deployment only, and they need no secret.
